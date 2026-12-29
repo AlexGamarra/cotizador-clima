@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generador de Presupuestos Técnicos</title>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #0d5e58;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --danger: #dc2626;
+      --whatsapp: #16a34a;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      background: var(--card);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+    }
+
+    h1 { margin: 0 0 4px; font-size: 1.4rem; color: var(--primary-dark); }
+    .subtitle { margin: 0 0 20px; font-size: 0.9rem; color: var(--muted); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 600px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; color: var(--muted); }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+
+    .items-header, .item-row {
+      display: grid;
+      grid-template-columns: 2.2fr 0.7fr 1.1fr 0.9fr auto;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .items-header {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    @media (max-width: 600px) {
+      .items-header { display: none; }
+      .item-row {
+        grid-template-columns: 1fr 1fr;
+        border: 1px solid var(--border);
+        padding: 10px;
+        border-radius: 8px;
+        background: #f8fafc;
+      }
+      .item-row .desc-input { grid-column: 1 / -1; }
+      .item-row .row-total { font-weight: 700; }
+    }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-add { background: #e2e8f0; color: var(--text); margin-bottom: 16px; }
+    .btn-del { background: transparent; color: var(--danger); padding: 6px 8px; font-size: 1.1rem; }
+    .btn-whatsapp { background: var(--whatsapp); color: #fff; flex: 1; }
+    .btn-copy { background: var(--primary); color: #fff; flex: 1; }
+    .btn-pdf { background: #334155; color: #fff; flex: 1; }
+
+    .totals {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin: 16px 0;
+    }
+
+    .total-line {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+    }
+
+    .total-line.grand {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      margin-top: 8px;
+      margin-bottom: 0;
+    }
+
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .preview-box {
+      margin-top: 18px;
+      background: #f8fafc;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      white-space: pre-wrap;
+      font-size: 0.88rem;
+      color: #334155;
+    }
+
+    /* Estilos para exportar a PDF limpio */
+    @media print {
+      body { background: #fff; padding: 0; }
+      .container { box-shadow: none; padding: 0; max-width: 100%; }
+      .no-print, .preview-box, .btn-del { display: none !important; }
+      input, select, textarea { border: none; padding: 2px 0; font-weight: 600; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Presupuesto Técnico</h1>
+    <p class="subtitle">Completa los datos y genera el resumen listo para WhatsApp o PDF.</p>
+
+    <div class="grid">
+      <div>
+        <label>Tu Empresa / Nombre Técnico</label>
+        <input id="companyName" type="text" value="Servicios Técnicos" />
+      </div>
+      <div>
+        <label>Cliente</label>
+        <input id="clientName" type="text" placeholder="Ej: Juan Pérez" />
+      </div>
+      <div>
+        <label>WhatsApp del Cliente (opcional, con código de país)</label>
+        <input id="clientPhone" type="tel" placeholder="Ej: 595981123456" />
+      </div>
+      <div>
+        <label>Moneda</label>
+        <select id="currency" onchange="calculate()">
+          <option value="Gs.">Guaraníes (Gs.)</option>
+          <option value="USD">Dólares (USD)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="items-header">
+      <div>Concepto (Repuesto / Mano de obra)</div>
+      <div>Cant.</div>
+      <div>Precio Unit.</div>
+      <div>Subtotal</div>
+      <div></div>
+    </div>
+
+    <div id="itemsContainer"></div>
+
+    <button class="btn btn-add no-print" onclick="addItem()">+ Agregar ítem</button>
+
+    <div class="grid">
+      <div>
+        <label>Margen / Recargo adicional (%)</label>
+        <input id="marginPct" type="number" min="0" value="0" oninput="calculate()" />
+      </div>
+      <div>
+        <label>Validez / Notas</label>
+        <input id="notes" type="text" value="Válido por 7 días. Incluye mano de obra." oninput="calculate()" />
+      </div>
+    </div>
+
+    <div class="totals">
+      <div class="total-line">
+        <span>Subtotal base:</span>
+        <span id="subtotalText">Gs. 0</span>
+      </div>
+      <div class="total-line" id="marginLine" style="display:none;">
+        <span>Margen / Ajuste:</span>
+        <span id="marginText">Gs. 0</span>
+      </div>
+      <div class="total-line grand">
+        <span>TOTAL:</span>
+        <span id="totalText">Gs. 0</span>
+      </div>
+    </div>
+
+    <div class="actions no-print">
+      <button class="btn btn-whatsapp" onclick="sendWhatsApp()">Enviar por WhatsApp</button>
+      <button class="btn btn-copy" onclick="copyText()">Copiar texto</button>
+      <button class="btn btn-pdf" onclick="window.print()">Guardar / Imprimir PDF</button>
+    </div>
+
+    <div class="preview-box" id="messagePreview"></div>
+  </div>
+
+  <script>
+    const itemsContainer = document.getElementById('itemsContainer');
+
+    function formatMoney(amount) {
+      const currency = document.getElementById('currency').value;
+      const decimals = currency === 'Gs.' ? 0 : 2;
+      return `${currency} ${amount.toLocaleString('es-PY', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      })}`;
+    }
+
+    function addItem(desc = '', qty = 1, price = 0) {
+      const row = document.createElement('div');
+      row.className = 'item-row';
+      row.innerHTML = `
+        <input class="desc-input" type="text" placeholder="Ej: Limpieza / Repuesto / Instalación" value="${desc}" oninput="calculate()" />
+        <input class="qty-input" type="number" min="1" value="${qty}" oninput="calculate()" />
+        <input class="price-input" type="number" min="0" step="any" value="${price}" oninput="calculate()" />
+        <div class="row-total">Gs. 0</div>
+        <button class="btn btn-del no-print" title="Eliminar" onclick="this.parentElement.remove(); calculate();">×</button>
+      `;
+      itemsContainer.appendChild(row);
+      calculate();
+    }
+
+    function buildSummary() {
+      const company = document.getElementById('companyName').value.trim() || 'Servicios Técnicos';
+      const client = document.getElementById('clientName').value.trim() || 'Cliente';
+      const notes = document.getElementById('notes').value.trim();
+      const marginPct = parseFloat(document.getElementById('marginPct').value) || 0;
+
+      let subtotal = 0;
+      const lines = [];
+
+      document.querySelectorAll('.item-row').forEach(row => {
+        const desc = row.querySelector('.desc-input').value.trim() || 'Servicio / Ítem';
+        const qty = parseFloat(row.querySelector('.qty-input').value) || 0;
+        const price = parseFloat(row.querySelector('.price-input').value) || 0;
+        const lineTotal = qty * price;
+        subtotal += lineTotal;
+
+        row.querySelector('.row-total').textContent = formatMoney(lineTotal);
+        if (qty > 0 && price > 0) {
+          lines.push(`• ${qty}x ${desc}: ${formatMoney(lineTotal)}`);
+        }
+      });
+
+      const marginAmount = subtotal * (marginPct / 100);
+      const total = subtotal + marginAmount;
+
+      document.getElementById('subtotalText').textContent = formatMoney(subtotal);
+      document.getElementById('marginLine').style.display = marginPct > 0 ? 'flex' : 'none';
+      document.getElementById('marginText').textContent = formatMoney(marginAmount);
+      document.getElementById('totalText').textContent = formatMoney(total);
+
+      let msg = `*PRESUPUESTO - ${company}*\n`;
+      msg += `Cliente: ${client}\n`;
+      msg += `--------------------------\n`;
+      msg += lines.length ? lines.join('\n') : '• (Agrega ítems y precios)';
+      msg += `\n--------------------------\n`;
+      if (marginPct > 0) {
+        msg += `Subtotal: ${formatMoney(subtotal)}\n`;
+        msg += `Ajuste (${marginPct}%): ${formatMoney(marginAmount)}\n`;
+      }
+      msg += `*TOTAL: ${formatMoney(total)}*\n`;
+      if (notes) msg += `\nNota: ${notes}`;
+
+      return msg;
+    }
+
+    function calculate() {
+      const msg = buildSummary();
+      document.getElementById('messagePreview').textContent = msg;
+    }
+
+    function sendWhatsApp() {
+      const msg = buildSummary();
+      const phone = document.getElementById('clientPhone').value.replace(/\D/g, '');
+      const url = phone
+        ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+        : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(url, '_blank');
+    }
+
+    function copyText() {
+      const msg = buildSummary();
+      navigator.clipboard.writeText(msg).then(() => {
+        alert('Presupuesto copiado al portapapeles.');
+      });
+    }
+
+    // Ítems de ejemplo al cargar
+    addItem('Diagnóstico y mano de obra', 1, 150000);
+    addItem('Repuesto / Material', 1, 80000);
+  </script>
+</body>
+</html>
