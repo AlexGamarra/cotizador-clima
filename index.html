@@ -53,6 +53,47 @@
       background: #fff;
     }
 
+    .logo-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #f8fafc;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .logo-controls { flex: 1 1 260px; }
+    .logo-hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+
+    .logo-preview-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .logo-preview {
+      max-height: 52px;
+      max-width: 140px;
+      object-fit: contain;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      padding: 4px;
+      display: none;
+    }
+
+    .btn-clear-logo {
+      background: #fee2e2;
+      color: var(--danger);
+      padding: 7px 10px;
+      font-size: 0.82rem;
+      display: none;
+    }
+
     .items-header, .item-row {
       display: grid;
       grid-template-columns: 2.2fr 0.7fr 1.1fr 0.9fr auto;
@@ -164,6 +205,13 @@
         padding-bottom: 12px;
         margin-bottom: 18px;
       }
+      .pdf-logo {
+        max-height: 58px;
+        max-width: 170px;
+        object-fit: contain;
+        display: block;
+        margin-bottom: 8px;
+      }
       .pdf-title {
         font-size: 1.5rem;
         font-weight: 800;
@@ -242,6 +290,18 @@
       </div>
     </div>
 
+    <div class="logo-box">
+      <div class="logo-controls">
+        <label for="logoInput">Logo de la empresa (opcional, se guarda en este dispositivo)</label>
+        <input id="logoInput" type="file" accept="image/*" onchange="handleLogoUpload(event)" />
+        <div class="logo-hint">PNG, JPG o WEBP hasta 600 KB. Aparecerá en la esquina superior del PDF.</div>
+      </div>
+      <div class="logo-preview-wrap">
+        <img id="logoPreview" class="logo-preview" alt="Vista previa del logo" />
+        <button id="clearLogoBtn" type="button" class="btn btn-clear-logo" onclick="clearLogo()">Quitar logo</button>
+      </div>
+    </div>
+
     <div class="items-header">
       <div>Concepto (Repuesto / Mano de obra)</div>
       <div>Cant.</div>
@@ -293,7 +353,64 @@
   </div>
 
   <script>
+    const LOGO_STORAGE_KEY = 'cotizador_logo_v1';
     const itemsContainer = document.getElementById('itemsContainer');
+    let companyLogoDataUrl = '';
+
+    function loadSavedLogo() {
+      try {
+        companyLogoDataUrl = localStorage.getItem(LOGO_STORAGE_KEY) || '';
+      } catch (e) {
+        companyLogoDataUrl = '';
+      }
+      renderLogoPreview();
+    }
+
+    function renderLogoPreview() {
+      const img = document.getElementById('logoPreview');
+      const btn = document.getElementById('clearLogoBtn');
+      if (companyLogoDataUrl) {
+        img.src = companyLogoDataUrl;
+        img.style.display = 'block';
+        btn.style.display = 'inline-flex';
+      } else {
+        img.removeAttribute('src');
+        img.style.display = 'none';
+        btn.style.display = 'none';
+      }
+    }
+
+    function handleLogoUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      if (file.size > 600 * 1024) {
+        alert('El logo supera los 600 KB. Elegí una imagen más liviana para que cargue rápido.');
+        event.target.value = '';
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        companyLogoDataUrl = e.target.result;
+        try {
+          localStorage.setItem(LOGO_STORAGE_KEY, companyLogoDataUrl);
+        } catch (err) {
+          alert('No se pudo guardar el logo en memoria local, pero igual saldrá en este PDF.');
+        }
+        renderLogoPreview();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearLogo() {
+      companyLogoDataUrl = '';
+      document.getElementById('logoInput').value = '';
+      try {
+        localStorage.removeItem(LOGO_STORAGE_KEY);
+      } catch (e) {}
+      renderLogoPreview();
+    }
 
     function formatMoney(amount) {
       const currency = document.getElementById('currency').value;
@@ -414,10 +531,14 @@
       });
 
       const total = subtotal * (1 + marginPct / 100);
+      const logoHtml = companyLogoDataUrl
+        ? `<img src="${companyLogoDataUrl}" alt="Logo de ${company}" class="pdf-logo" />`
+        : '';
 
       document.getElementById('pdfView').innerHTML = `
         <div class="pdf-header">
           <div>
+            ${logoHtml}
             <p class="pdf-title">PRESUPUESTO</p>
             <div><strong>${company}</strong></div>
           </div>
@@ -449,6 +570,7 @@
     // Ítems de ejemplo al cargar (electricidad y aire acondicionado)
     addItem('Mantenimiento preventivo de Split', 1, 150000);
     addItem('Revisión / diagnóstico eléctrico', 1, 100000);
+    loadSavedLogo();
   </script>
 </body>
 </html>
