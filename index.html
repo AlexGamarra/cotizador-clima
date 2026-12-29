@@ -138,12 +138,80 @@
       color: #334155;
     }
 
-    /* Estilos para exportar a PDF limpio */
+    /* Vista exclusiva para el PDF del cliente (oculta en pantalla normal) */
+    .pdf-only { display: none; }
+
     @media print {
-      body { background: #fff; padding: 0; }
-      .container { box-shadow: none; padding: 0; max-width: 100%; }
-      .no-print, .preview-box, .btn-del { display: none !important; }
-      input, select, textarea { border: none; padding: 2px 0; font-weight: 600; }
+      @page { margin: 16mm; }
+      body { background: #fff !important; padding: 0 !important; }
+      .container > *:not(#pdfView) { display: none !important; }
+      .container {
+        box-shadow: none !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+      }
+
+      .pdf-only {
+        display: block !important;
+        color: #0f172a;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      .pdf-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        border-bottom: 2px solid #0f766e;
+        padding-bottom: 12px;
+        margin-bottom: 18px;
+      }
+      .pdf-title {
+        font-size: 1.5rem;
+        font-weight: 800;
+        color: #0f766e;
+        margin: 0 0 4px;
+      }
+      .pdf-meta {
+        font-size: 0.95rem;
+        color: #334155;
+        margin-bottom: 18px;
+        line-height: 1.5;
+      }
+      .pdf-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 18px;
+        font-size: 0.92rem;
+      }
+      .pdf-table th {
+        background: #f1f5f9;
+        color: #0f172a;
+        font-weight: 700;
+      }
+      .pdf-table th, .pdf-table td {
+        border-bottom: 1px solid #cbd5e1;
+        padding: 10px 8px;
+        text-align: left;
+      }
+      .pdf-table th:nth-child(2), .pdf-table td:nth-child(2),
+      .pdf-table th:nth-child(3), .pdf-table td:nth-child(3),
+      .pdf-table th:nth-child(4), .pdf-table td:nth-child(4) {
+        text-align: right;
+      }
+      .pdf-total {
+        text-align: right;
+        font-size: 1.3rem;
+        font-weight: 800;
+        color: #0f766e;
+        margin-top: 10px;
+      }
+      .pdf-notes {
+        margin-top: 22px;
+        padding-top: 12px;
+        border-top: 1px dashed #cbd5e1;
+        font-size: 0.88rem;
+        color: #475569;
+        line-height: 1.5;
+      }
     }
   </style>
 </head>
@@ -155,11 +223,11 @@
     <div class="grid">
       <div>
         <label>Tu Empresa / Nombre Técnico</label>
-        <input id="companyName" type="text" value="Servicios Técnicos" />
+        <input id="companyName" type="text" value="Servicios Técnicos" oninput="calculate()" />
       </div>
       <div>
         <label>Cliente</label>
-        <input id="clientName" type="text" placeholder="Ej: Juan Pérez" />
+        <input id="clientName" type="text" placeholder="Ej: Juan Pérez" oninput="calculate()" />
       </div>
       <div>
         <label>WhatsApp del Cliente (opcional, con código de país)</label>
@@ -188,11 +256,11 @@
 
     <div class="grid">
       <div>
-        <label>Margen / Recargo adicional (%)</label>
+        <label>Margen / Recargo adicional (%) — oculto en PDF</label>
         <input id="marginPct" type="number" min="0" value="0" oninput="calculate()" />
       </div>
       <div>
-        <label>Validez / Notas</label>
+        <label>Validez / Garantía / Notas</label>
         <input id="notes" type="text" value="Válido por 7 días. Incluye mano de obra." oninput="calculate()" />
       </div>
     </div>
@@ -215,10 +283,13 @@
     <div class="actions no-print">
       <button class="btn btn-whatsapp" onclick="sendWhatsApp()">Enviar por WhatsApp</button>
       <button class="btn btn-copy" onclick="copyText()">Copiar texto</button>
-      <button class="btn btn-pdf" onclick="window.print()">Guardar / Imprimir PDF</button>
+      <button class="btn btn-pdf" onclick="printClientPDF()">Guardar / Imprimir PDF</button>
     </div>
 
     <div class="preview-box" id="messagePreview"></div>
+
+    <!-- Hoja limpia exclusiva para impresión/PDF del cliente -->
+    <div id="pdfView" class="pdf-only"></div>
   </div>
 
   <script>
@@ -237,7 +308,7 @@
       const row = document.createElement('div');
       row.className = 'item-row';
       row.innerHTML = `
-        <input class="desc-input" type="text" placeholder="Ej: Limpieza / Repuesto / Instalación" value="${desc}" oninput="calculate()" />
+        <input class="desc-input" type="text" placeholder="Ej: Mantenimiento Split / Repuesto" value="${desc}" oninput="calculate()" />
         <input class="qty-input" type="number" min="1" value="${qty}" oninput="calculate()" />
         <input class="price-input" type="number" min="0" step="any" value="${price}" oninput="calculate()" />
         <div class="row-total">Gs. 0</div>
@@ -313,9 +384,71 @@
       });
     }
 
-    // Ítems de ejemplo al cargar
-    addItem('Diagnóstico y mano de obra', 1, 150000);
-    addItem('Repuesto / Material', 1, 80000);
+    function printClientPDF() {
+      const company = document.getElementById('companyName').value.trim() || 'Servicios Técnicos';
+      const client = document.getElementById('clientName').value.trim() || 'Cliente';
+      const notes = document.getElementById('notes').value.trim();
+      const marginPct = parseFloat(document.getElementById('marginPct').value) || 0;
+      const dateStr = new Date().toLocaleDateString('es-PY');
+
+      let subtotal = 0;
+      let rowsHtml = '';
+
+      document.querySelectorAll('.item-row').forEach(row => {
+        const desc = row.querySelector('.desc-input').value.trim() || 'Servicio / Ítem';
+        const qty = parseFloat(row.querySelector('.qty-input').value) || 0;
+        const price = parseFloat(row.querySelector('.price-input').value) || 0;
+        const lineTotal = qty * price;
+        subtotal += lineTotal;
+
+        if (qty > 0 && price > 0) {
+          rowsHtml += `
+            <tr>
+              <td>${desc}</td>
+              <td>${qty}</td>
+              <td>${formatMoney(price)}</td>
+              <td>${formatMoney(lineTotal)}</td>
+            </tr>
+          `;
+        }
+      });
+
+      const total = subtotal * (1 + marginPct / 100);
+
+      document.getElementById('pdfView').innerHTML = `
+        <div class="pdf-header">
+          <div>
+            <p class="pdf-title">PRESUPUESTO</p>
+            <div><strong>${company}</strong></div>
+          </div>
+          <div style="text-align:right; font-size:0.88rem; color:#475569;">
+            Fecha: ${dateStr}
+          </div>
+        </div>
+        <div class="pdf-meta">
+          <strong>Cliente:</strong> ${client}
+        </div>
+        <table class="pdf-table">
+          <thead>
+            <tr>
+              <th>Concepto</th>
+              <th>Cant.</th>
+              <th>Unitario</th>
+              <th>Subtotal</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml || '<tr><td colspan="4">Sin ítems cargados</td></tr>'}</tbody>
+        </table>
+        <div class="pdf-total">Total: ${formatMoney(total)}</div>
+        ${notes ? `<div class="pdf-notes"><strong>Condiciones y garantía:</strong> ${notes}</div>` : ''}
+      `;
+
+      window.print();
+    }
+
+    // Ítems de ejemplo al cargar (electricidad y aire acondicionado)
+    addItem('Mantenimiento preventivo de Split', 1, 150000);
+    addItem('Revisión / diagnóstico eléctrico', 1, 100000);
   </script>
 </body>
 </html>
